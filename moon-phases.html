@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Moon Phase Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background: linear-gradient(135deg, #0f0f23 0%, #1a1a2e 50%, #16213e 100%);
+            min-height: 100vh;
+            color: #e2e8f0;
+        }
+        
+        .moon-container {
+            position: relative;
+            width: 200px;
+            height: 200px;
+            margin: 0 auto;
+        }
+        
+        .moon-background {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: #2d3748;
+            box-shadow: 0 0 30px rgba(255, 255, 255, 0.1);
+        }
+        
+        .moon-phase {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: #f8fafc;
+            transition: all 0.5s ease;
+        }
+        
+        .crater {
+            position: absolute;
+            background: #cbd5e0;
+            border-radius: 50%;
+            opacity: 0.3;
+        }
+        
+        .stars {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle 2s infinite;
+        }
+        
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+        
+        .phase-label {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .next-days-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 1rem;
+            margin-top: 2rem;
+        }
+        
+        .moon-day {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 1rem;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .moon-day:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+        }
+        
+        .small-moon {
+            width: 60px;
+            height: 60px;
+            margin: 0 auto;
+            position: relative;
+        }
+        
+        .small-phase {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: #f8fafc;
+        }
+        
+        .small-background {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: #2d3748;
+        }
+        
+        .glow {
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+        }
+    </style>
+</head>
+<body class="min-h-screen py-8 px-4">
+    <div class="max-w-4xl mx-auto">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl md:text-5xl font-bold bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-transparent mb-4">
+                Lunar Phase Tracker
+            </h1>
+            <p class="text-gray-300 text-lg">Discover the moon's journey through the night sky</p>
+        </div>
+
+        <!-- Today's Moon Phase -->
+        <div class="bg-gray-900/50 backdrop-blur-md rounded-2xl p-8 mb-8 border border-gray-700/50 shadow-2xl">
+            <div class="text-center">
+                <h2 class="text-2xl font-semibold mb-2 text-white">Today's Moon</h2>
+                <p class="text-gray-400 mb-6" id="today-date">Loading date...</p>
+                
+                <div class="moon-container mb-6">
+                    <div class="moon-background"></div>
+                    <div class="moon-phase" id="today-moon"></div>
+                    <!-- Craters -->
+                    <div class="crater" style="width: 15px; height: 15px; top: 30px; left: 50px;"></div>
+                    <div class="crater" style="width: 20px; height: 20px; top: 80px; left: 120px;"></div>
+                    <div class="crater" style="width: 12px; height: 12px; top: 140px; left: 70px;"></div>
+                </div>
+                
+                <div class="phase-label text-xl font-bold mb-2" id="phase-name">Loading...</div>
+                <div class="text-sm text-gray-400" id="phase-details">Calculating moon phase details...</div>
+            </div>
+        </div>
+
+        <!-- Next 7 Days Button -->
+        <div class="text-center mb-8">
+            <button id="toggle-next-days" class="bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white font-semibold py-3 px-8 rounded-full transition-all duration-300 transform hover:scale-105 shadow-lg">
+                Show Next 7 Days
+            </button>
+        </div>
+
+        <!-- Next 7 Days Container -->
+        <div id="next-days" class="next-days-container hidden">
+            <!-- Will be populated by JavaScript -->
+        </div>
+    </div>
+
+    <script>
+        // Moon phase calculation functions
+        function getMoonPhase(date) {
+            // Calculate moon phase (0 to 1)
+            // 0 = New Moon, 0.25 = First Quarter, 0.5 = Full Moon, 0.75 = Last Quarter
+            
+            // Using a simplified calculation based on Julian date
+            const year = date.getFullYear();
+            const month = date.getMonth() + 1;
+            const day = date.getDate();
+            
+            // Calculate Julian date
+            let a = Math.floor((14 - month) / 12);
+            let y = year + 4800 - a;
+            let m = month + 12 * a - 3;
+            let jd = day + Math.floor((153 * m + 2) / 5) + 365 * y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) - 32045;
+            
+            // Calculate days since known new moon (January 6, 2000)
+            const knownNewMoon = 2451550.1;
+            const daysSinceNewMoon = jd - knownNewMoon;
+            
+            // Calculate moon phase (0 to 1)
+            const phase = (daysSinceNewMoon / 29.530588853) % 1;
+            
+            return phase;
+        }
+
+        function getPhaseName(phase) {
+            if (phase < 0.03) return "New Moon";
+            if (phase < 0.22) return "Waxing Crescent";
+            if (phase < 0.28) return "First Quarter";
+            if (phase < 0.47) return "Waxing Gibbous";
+            if (phase < 0.53) return "Full Moon";
+            if (phase < 0.72) return "Waning Gibbous";
+            if (phase < 0.78) return "Last Quarter";
+            return "Waning Crescent";
+        }
+
+        function getPhaseDetails(phase) {
+            const names = {
+                "New Moon": "The moon is not visible",
+                "Waxing Crescent": "A thin crescent is visible",
+                "First Quarter": "Half of the moon is illuminated",
+                "Waxing Gibbous": "More than half is illuminated",
+                "Full Moon": "The entire moon is visible",
+                "Waning Gibbous": "The illumination is decreasing",
+                "Last Quarter": "Half of the moon is illuminated",
+                "Waning Crescent": "A thin crescent remains"
+            };
+            return names[getPhaseName(phase)];
+        }
+
+        function createMoonElement(phase, size = 'large') {
+            const isLarge = size === 'large';
+            const container = document.createElement('div');
+            container.className = isLarge ? 'moon-container' : 'small-moon';
+            
+            const background = document.createElement('div');
+            background.className = isLarge ? 'moon-background' : 'small-background';
+            
+            const phaseElement = document.createElement('div');
+            phaseElement.className = isLarge ? 'moon-phase' : 'small-phase';
+            
+            // Calculate moon illumination
+            let illumination;
+            if (phase < 0.5) {
+                // Waxing phase
+                illumination = phase * 2;
+            } else {
+                // Waning phase
+                illumination = (1 - phase) * 2;
+            }
+            
+            // Set moon phase appearance
+            if (phase < 0.03 || phase > 0.97) {
+                // New moon - almost invisible
+                phaseElement.style.background = 'transparent';
+            } else if (phase < 0.5) {
+                // Waxing phases (right side illuminated)
+                phaseElement.style.clipPath = `inset(0 0 0 ${50 - illumination * 50}%)`;
+                phaseElement.style.backgroundColor = '#f8fafc';
+            } else {
+                // Waning phases (left side illuminated)
+                phaseElement.style.clipPath = `inset(0 ${50 - (1 - illumination) * 50}% 0 0)`;
+                phaseElement.style.backgroundColor = '#f8fafc';
+            }
+            
+            // Add glow for full moon
+            if (phase > 0.47 && phase < 0.53) {
+                phaseElement.classList.add('glow');
+            }
+            
+            container.appendChild(background);
+            container.appendChild(phaseElement);
+            
+            if (isLarge) {
+                // Add craters for large moon
+                const craters = [
+                    { size: 15, top: 30, left: 50 },
+                    { size: 20, top: 80, left: 120 },
+                    { size: 12, top: 140, left: 70 },
+                    { size: 18, top: 100, left: 40 },
+                    { size: 10, top: 50, left: 130 }
+                ];
+                
+                craters.forEach(crater => {
+                    const craterEl = document.createElement('div');
+                    craterEl.className = 'crater';
+                    craterEl.style.width = crater.size + 'px';
+                    craterEl.style.height = crater.size + 'px';
+                    craterEl.style.top = crater.top + 'px';
+                    craterEl.style.left = crater.left + 'px';
+                    container.appendChild(craterEl);
+                });
+            }
+            
+            return container;
+        }
+
+        function updateTodayMoon() {
+            const today = new Date();
+            const phase = getMoonPhase(today);
+            const phaseName = getPhaseName(phase);
+            const phaseDetails = getPhaseDetails(phase);
+            
+            // Update date display
+            document.getElementById('today-date').textContent = today.toLocaleDateString('en-US', {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+            
+            // Update phase name and details
+            document.getElementById('phase-name').textContent = phaseName;
+            document.getElementById('phase-details').textContent = phaseDetails;
+            
+            // Update moon visualization
+            const moonContainer = document.getElementById('today-moon');
+            moonContainer.parentNode.replaceChild(createMoonElement(phase, 'large'), moonContainer);
+        }
+
+        function showNext7Days() {
+            const container = document.getElementById('next-days');
+            container.innerHTML = '';
+            container.classList.remove('hidden');
+            
+            const today = new Date();
+            
+            for (let i = 1; i <= 7; i++) {
+                const futureDate = new Date(today);
+                futureDate.setDate(today.getDate() + i);
+                
+                const phase = getMoonPhase(futureDate);
+                const phaseName = getPhaseName(phase);
+                
+                const dayElement = document.createElement('div');
+                dayElement.className = 'moon-day';
+                
+                dayElement.innerHTML = `
+                    <div class="text-center">
+                        <div class="text-sm text-gray-400 mb-2">
+                            ${futureDate.toLocaleDateString('en-US', { weekday: 'short' })}
+                        </div>
+                        <div class="text-xs text-gray-500 mb-3">
+                            ${futureDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                        </div>
+                        ${createMoonElement(phase, 'small').outerHTML}
+                        <div class="text-xs font-semibold mt-3 phase-label">${phaseName}</div>
+                    </div>
+                `;
+                
+                container.appendChild(dayElement);
+            }
+        }
+
+        // Initialize the app
+        document.addEventListener('DOMContentLoaded', function() {
+            updateTodayMoon();
+            
+            // Add event listener for the toggle button
+            document.getElementById('toggle-next-days').addEventListener('click', function() {
+                const container = document.getElementById('next-days');
+                const button = document.getElementById('toggle-next-days');
+                
+                if (container.classList.contains('hidden')) {
+                    showNext7Days();
+                    button.textContent = 'Hide Next 7 Days';
+                } else {
+                    container.classList.add('hidden');
+                    button.textContent = 'Show Next 7 Days';
+                }
+            });
+            
+            // Add some stars for background effect
+            const starsContainer = document.body;
+            for (let i = 0; i < 50; i++) {
+                const star = document.createElement('div');
+                star.className = 'stars';
+                star.style.width = Math.random() * 3 + 1 + 'px';
+                star.style.height = star.style.width;
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                star.style.animationDelay = Math.random() * 2 + 's';
+                starsContainer.appendChild(star);
+            }
+        });
+    </script>
+</body>
+</html>
+
